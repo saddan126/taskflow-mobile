@@ -4,7 +4,7 @@ import { useTasks, useUndoTask, setUndoTask } from '../hooks/useTasks'
 import { useLongPress } from '../hooks/useLongPress'
 import { usePullToRefresh, PullIndicator } from '../hooks/usePullToRefresh'
 import { useCategories } from '../hooks/useCategories'
-import { useExternalWork, WORK_CATEGORY_ID, type ExternalWorkItem } from '../hooks/useExternalWork'
+import { useExternalWork, WORK_CATEGORY_ID, type ExternalWorkItem, type ExternalMark } from '../hooks/useExternalWork'
 import { daysFromToday } from '../hooks/useTasks'
 import type { Task } from '../lib/supabase'
 
@@ -23,7 +23,7 @@ export default function Tasks() {
   const { rootTasks, blockedIds, toggleComplete, toggleStar, softDelete, restoreTask, loading, actionError, actionNotice, refresh } = useTasks(activeCat || undefined)
   const { categories } = useCategories()
   const undo = useUndoTask()
-  const work = useExternalWork(activeCat === WORK_CATEGORY_ID)
+  const work = useExternalWork(!activeCat || activeCat === WORK_CATEGORY_ID)
   const { scrollRef, pull, refreshing } = usePullToRefresh(async () => { await Promise.all([refresh(), work.refresh()]) })
 
   // Title search, stacked on top of the (server-side) category filter. Front-end
@@ -34,7 +34,13 @@ export default function Tasks() {
   const completed = filtered.filter(t => t.completed)
   const catMap    = new Map(categories.map(c => [c.id, c]))
   const workItems = (q ? work.items.filter(i => i.title.toLowerCase().includes(q)) : work.items)
-    .slice().sort((a, b) => (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999'))
+    .slice().sort((a, b) => (a.mark_due ?? a.due_date ?? '9999').localeCompare(b.mark_due ?? b.due_date ?? '9999'))
+  const [workMsg, setWorkMsg] = useState<{ text: string; ok: boolean } | null>(null)
+  const onMark = async (id: string, m: ExternalMark, msg?: string) => {
+    const ok = await work.mark(id, m)
+    setWorkMsg(ok ? (msg ? { text: msg, ok } : null) : { text: '沒有存成功，請確認網路後再試一次', ok })
+    setTimeout(() => setWorkMsg(null), 2500)
+  }
 
   return (
     <div style={{ height:'100%', display:'flex', flexDirection:'column', background:'#fff' }}>
@@ -103,7 +109,7 @@ export default function Tasks() {
               onTap={() => nav(`/task/${t.id}`)} />
           ))}
 
-          {workItems.length > 0 && <WorkSection items={workItems} />}
+          {workItems.length > 0 && <WorkSection items={workItems} onMark={onMark} />}
 
           {/* Completed divider */}
           {completed.length > 0 && (
@@ -135,7 +141,8 @@ export default function Tasks() {
         <UndoToast onUndo={() => { const t = undo; setUndoTask(null); void restoreTask(t) }} />
       )}
       {actionError ? <Toast text={actionError} kind="error" />
-        : actionNotice ? <Toast text={actionNotice} kind="notice" /> : null}
+        : actionNotice ? <Toast text={actionNotice} kind="notice" />
+        : workMsg ? <Toast text={workMsg.text} kind={workMsg.ok ? 'notice' : 'error'} /> : null}
     </div>
   )
 }
@@ -324,27 +331,87 @@ function SearchEmpty() {
   )
 }
 
-// 外部工作來源的唯讀清單：沒有勾選、星號、刪除，完成或修改回原工具。逾期只用中性文字。
-function WorkSection({ items }: { items: ExternalWorkItem[] }) {
-  const sources = [...new Set(items.map(i => i.source))].join('、')
+// Digger 等外部工作，外觀照任務列：圈圈＝完成，點一下展開改日期、備註、不用做。
+// 逾期只用中性文字，不用紅色。
+function WorkSection({ items, onMark }: {
+  items: ExternalWorkItem[]; onMark: (id: string, m: ExternalMark, msg?: string) => void
+}) {
+  const [open, setOpen] = useState<string | null>(null)
   return (
-    <div style={{ margin:'16px 0 8px' }}>
-      <div style={{ fontSize:12, color:C.t3, fontWeight:600, margin:'0 4px 8px' }}>
-        來自 {sources}・{items.length}<span style={{ fontWeight:400 }}>　完成或修改請回原工具</span>
-      </div>
-      {items.map(i => {
-        const n = i.due_date ? daysFromToday(i.due_date) : null
-        return (
-          <div key={i.id} style={{ padding:'11px 14px', background:C.b1, borderRadius:14, marginBottom:8 }}>
-            <div style={{ fontSize:15, color:C.t1, lineHeight:1.4 }}>{i.title}</div>
-            <div style={{ display:'flex', gap:10, marginTop:3, fontSize:11, color:C.t3 }}>
-              <span>{i.source} {i.source_ref}</span>
-              {i.status === 'waiting' && <span>等別人</span>}
-              {i.due_date && <span>{n! < 0 ? `${i.due_date.slice(5)}・已過 ${-n!} 天` : n === 0 ? '今天' : i.due_date.slice(5)}</span>}
-            </div>
-          </div>
-        )
-      })}
+    <div style={{ marginTop:8 }}>
+      {items.map(i => (
+        <ExtRow key={i.id} item={i} expanded={open === i.id}
+          onTap={() => setOpen(open === i.id ? null : i.id)} onMark={onMark} />
+      ))}
     </div>
+  )
+}
+
+function ExtRow({ item, expanded, onTap, onMark }: {
+  item: ExternalWorkItem; expanded: boolean; onTap: () => void
+  onMark: (id: string, m: ExternalMark, msg?: string) => void
+}) {
+  const due  = item.mark_due ?? item.due_date
+  const n    = due ? daysFromToday(due) : null
+  const [note, setNote] = useState(item.mark_note ?? item.note ?? '')
+  return (
+    <div style={{ background:'#fff', borderRadius:14, boxShadow:'0 1px 3px rgba(0,0,0,.06)', marginBottom:8 }}>
+      <div onClick={onTap} style={{ display:'flex', alignItems:'center', gap:12, padding:'13px 14px', cursor:'pointer' }}>
+        <button aria-label="完成"
+          onClick={e => { e.stopPropagation(); onMark(item.id, { state:'done' }, '已完成，會轉回 ' + item.source) }}
+          style={{ flexShrink:0, width:22, height:22, borderRadius:'50%', border:`2px solid ${C.b2}`,
+                   background:'transparent', cursor:'pointer', padding:0 }} />
+        <div style={{ flex:1, minWidth:0 }}>
+          <div style={{ fontSize:16, fontWeight:500, color:C.t1,
+                        overflow:'hidden', textOverflow: expanded ? 'clip' : 'ellipsis',
+                        whiteSpace: expanded ? 'normal' : 'nowrap' }}>
+            {item.title}
+          </div>
+          <div style={{ display:'flex', alignItems:'center', gap:6, marginTop:3 }}>
+            <span style={{ fontSize:11, fontWeight:600, padding:'1px 7px', borderRadius:99,
+                           background:'#faf5ef', color:'#8a5a2b', border:'1px solid #ead7c3',
+                           display:'inline-flex', alignItems:'center', gap:3 }}>
+              <ShovelIcon />{item.source}
+            </span>
+            {item.status === 'waiting' && <span style={{ fontSize:11, color:C.t3 }}>等別人</span>}
+            {due && <span style={{ fontSize:11, color:C.t3 }}>
+              {n! < 0 ? `${due.slice(5)}・已過 ${-n!} 天` : n === 0 ? '今天' : due}
+            </span>}
+          </div>
+        </div>
+      </div>
+      {expanded && (
+        <div style={{ padding:'0 14px 14px 48px', display:'flex', flexDirection:'column', gap:10 }}>
+          <label style={{ fontSize:13, color:C.t2, display:'flex', alignItems:'center', gap:8 }}>
+            期限
+            <input type="date" value={due ?? ''}
+              onChange={e => e.target.value && onMark(item.id, { due:e.target.value }, '期限已改')}
+              style={{ fontSize:14, padding:'4px 8px', borderRadius:8, border:`1px solid ${C.b2}`, fontFamily:'inherit' }} />
+          </label>
+          <textarea value={note} onChange={e => setNote(e.target.value)} rows={3} maxLength={1000}
+            placeholder="備註" style={{ fontSize:14, padding:8, borderRadius:10, border:`1px solid ${C.b2}`,
+                                        fontFamily:'inherit', resize:'vertical' }} />
+          <div style={{ display:'flex', gap:8 }}>
+            <button onClick={() => onMark(item.id, { note }, '備註已存')}
+              style={{ padding:'7px 14px', borderRadius:10, border:'none', background:C.accL, color:C.acc,
+                       fontSize:13, fontWeight:600, cursor:'pointer' }}>儲存備註</button>
+            <button onClick={() => { if (confirm('這件不用做了？')) onMark(item.id, { state:'skip' }, '已標為不用做') }}
+              style={{ padding:'7px 14px', borderRadius:10, border:`1px solid ${C.b2}`, background:'#fff', color:C.t2,
+                       fontSize:13, cursor:'pointer' }}>不用做</button>
+          </div>
+          <div style={{ fontSize:11, color:C.t3 }}>{item.source} {item.source_ref}・桌面版開著時會轉回原工具</div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ShovelIcon() {
+  return (
+    <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"
+         strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M10.5 2.5l3 3M12 4l-5.5 5.5" />
+      <path d="M6.5 9.5l-1.8-1.8-2.4 2.4c-.9.9-.9 2.6 0 3.6.9.9 2.6.9 3.6 0l2.4-2.4z" />
+    </svg>
   )
 }

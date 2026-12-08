@@ -113,7 +113,13 @@
   資料是 Supabase `external_work_items`（桌面從 Digger 等外部工具上傳）。依期限排序，逾期只用中性文字，
   搜尋框也會篩到。下拉重新整理會一起更新。
 - 比利 2026-12-08 決定：不另開分頁。原本的「工作」底部分頁已移除。
-- 手機不提供任何寫入；完成或修改回原工具操作。程式：`src/hooks/useExternalWork.ts`、`src/pages/Tasks.tsx` 的 WorkSection。
+- 2026-12-09 改為任務列外觀＋寫回（比利：可以點完成、改日期、備註）：「全部」與「工作」分類都會顯示。
+  每列有完成圈圈、棕色「Digger」小標籤、期限；點一下展開改期限、寫備註、「不用做」（會先確認）。
+  寫入 `external_work_items` 的 mark_state / mark_due / mark_note，加 mark_at、mark_pending=true；
+  桌面同步時把這些標記交給 Digger（`data/liana_marks.json`），Digger 收下後下次上傳就會關掉該筆。
+  已標完成或不用做的列立刻隱藏。寫入失敗會回退並出紅色提示。需先在 Supabase 執行桌面 repo 的
+  `docs/specs/supabase-external-work-marks.sql`（加欄位），否則讀取會失敗並保留舊畫面。
+  程式：`src/hooks/useExternalWork.ts`、`src/pages/Tasks.tsx` 的 WorkSection / ExtRow。
 
 ## 更替功能驗收清單
 > 供日後改版做回歸測試重跑；以手動操作描述「去哪一頁、做什麼、應該看到
