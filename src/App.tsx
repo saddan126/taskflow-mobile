@@ -2,6 +2,7 @@ import { Component, useEffect, useState, type ReactNode } from 'react'
 import { BrowserRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom'
 import { supabase, signIn, signOut } from './lib/supabase'
 import type { Session } from '@supabase/supabase-js'
+import { loadDailyResetHour } from './hooks/useTasks'
 import Capture     from './pages/Capture'
 import Focus       from './pages/Focus'
 import Tasks       from './pages/Tasks'
@@ -175,6 +176,13 @@ function LoginScreen({ onLogin }: { onLogin: (s: Session) => void }) {
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
+  // 換日時間從雲端讀到新值時遞增，讓頁面以新的「今天」重新掛載
+  const [resetHourVersion, setResetHourVersion] = useState(0)
+  const userId = session?.user?.id
+  useEffect(() => {
+    if (!userId) return
+    loadDailyResetHour().then(changed => { if (changed) setResetHourVersion(v => v + 1) })
+  }, [userId])
 
   useEffect(() => {
     // Check existing session
@@ -203,7 +211,7 @@ export default function App() {
         </BrowserRouter>
       ) : (
         <BrowserRouter>
-          <AppShell session={session} />
+          <AppShell key={resetHourVersion} session={session} />
         </BrowserRouter>
       )}
     </ErrorBoundary>

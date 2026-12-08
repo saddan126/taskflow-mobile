@@ -92,17 +92,17 @@ React + Vite + TypeScript 的 PWA,是 Liana 桌面版(Electron)的手機端 comp
 ### 鐵則③:日期有兩種情境,做法不同,不要混用
 
 **情境一「取得今天是幾號」** → 一律用既有的 `getDailyDateKey()`
-(src/hooks/useTasks.ts,本地時間 + 凌晨 4 點換日)。
+(src/hooks/useTasks.ts,本地時間 + 換日時間,預設凌晨 4 點)。
 **嚴禁用 `toISOString()` 取今天**,會變成 UTC 日期,台北凌晨會差一天。
 
 **情境二「由純日期字串推算下次到期日」** → 一律用既有的 `calcNextDueAt()`
-(src/hooks/useMaintenanceItems.ts)。該函式**刻意**使用 `toISOString().slice(0,10)`,
-因為輸入是純日期字串、且必須與桌面 electron/db/maintenance.ts 的同名函式
-產生**逐字元相同的結果**。
+(src/hooks/useMaintenanceItems.ts)。它是純 UTC 運算,輸入輸出都是純日期字串,
+必須與桌面 shared/date.ts 的同名函式產生**逐字元相同的結果**
+(桌面 shared/date.test.ts 有測試釘住)。
 
-**不要為了「寫得更正確」而修改 calcNextDueAt。**
-它不做月底夾斷(1/31 加一個月會得到 3/3),桌面也不做。
-兩端一致優先於行為漂亮 —— 一旦分岔,鑰匙就對不上。
+**只能兩端一起改。** 單邊修改會讓兩端算出不同的 next_due_at,鑰匙就對不上。
+月週期遇短月移到月底(1/31 加一個月 → 2/28,閏年 2/29),2026-12-08 Billy 拍板;
+改之前是溢位到 3/3。
 週期單位只有 day / week / month 三種,**不得新增 year**
 (桌面的日期計算沒有 year 分支,寫入 year 會讓該項目永遠推不動)。
 
@@ -120,12 +120,12 @@ React + Vite + TypeScript 的 PWA,是 Liana 桌面版(Electron)的手機端 comp
 daily_* 這類 logs 表的唯一鍵含 user_id(例如 user_id, metric_id, date)。
 動工前先用 pg_indexes 查該表**真實**唯一鍵,**不要用 id、不要猜**。
 
-### 換日時間目前寫死為 4,不要改
+### 換日時間從雲端讀,手機只讀不寫(2026-12-08 起)
 
-桌面的換日時間可設定、存在桌面本機 settings.json,**沒有上雲**;
-手機端寫死為 4,與桌面預設一致。兩端一致的前提是桌面維持 4 點。
-在 BACKLOG 第 2 條(user_preferences 表)完成前,兩邊都不要更動這個值,
-否則「同一天」的判定會分岔。
+換日時間存在 Supabase `user_preferences.daily_reset_hour`(兩端共用,預設 4)。
+桌面設定頁可改並推上雲;手機登入後由 `loadDailyResetHour()`(useTasks.ts)讀取,
+快取在 localStorage,讀不到(離線、無資料列、值不合法)就維持快取或 4。
+不要在手機加修改入口,也不要在別處另寫一個寫死的換日時間。
 
 ### 時間戳一律用 ISO 8601
 

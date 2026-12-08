@@ -1,5 +1,5 @@
 # Liana 手機版狀態文件
-> 最後更新：2026-08-06
+> 最後更新：2026-12-08（`calcNextDueAt` 改為純 UTC + 月底規則，與桌面 shared/date.ts 一致；換日時間改讀 Supabase `user_preferences`，以下舊段落中的「不做月底夾斷」「寫死 4」已過時）
 
 ## 技術架構
 - **框架**：React 18 + TypeScript，建置工具 Vite 5，路由用 `react-router-dom` v6（`BrowserRouter`）。UI 全部為 inline style，無 CSS 框架。
@@ -79,7 +79,7 @@
 
 ## 待處理項目
 - ✅ 下拉刷新已完成（階段 4，Focus / Tasks）；Supabase realtime 即時訂閱仍待評估（保留為後續項目）。
-- 換日時間（`dailyResetHour`）目前寫死為 `4`，未來需與桌面版透過 Supabase 同步（桌面版設定存於本機 `settings.json`，尚未上雲）。
+- 換日時間（`dailyResetHour`）已改從 Supabase `user_preferences` 讀取（2026-12-08），手機唯讀；讀不到用快取或 4。
 - 規劃重複任務的實際生成邏輯，而非僅顯示標記。
 - 登入畫面評估補上註冊 / 忘記密碼入口。
 

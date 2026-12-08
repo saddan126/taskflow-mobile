@@ -11,14 +11,34 @@ export const PLAIN_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 // 全手機版唯一的日期算法：一律用「本地時間」，並套用凌晨 4 點換日，行為與桌面版一致。
 // 不要在別處用 toISOString() 取日期或用 new Date('YYYY-MM-DD')（會以 UTC 解讀）。
 
-// 換日時間（小時）：現在時間的小時數 < 此值時，視為前一天。
-// NOTE: 目前寫死為 4，與桌面版預設值一致。未來需改為從 Supabase 同步
-//       （桌面版的此設定目前存於本機 settings.json，尚未上雲）。
-const DAILY_RESET_HOUR = 4
+// 換日時間（小時）：現在時間的小時數 < 此值時，視為前一天。預設 4。
+// 2026-12-08 起存在 Supabase user_preferences（兩端共用；桌面設定頁可改，手機唯讀）。
+// 啟動時先用上次快取的值，登入後由 loadDailyResetHour() 從雲端讀取最新值。
+const DEFAULT_RESET_HOUR = 4
+const RESET_HOUR_CACHE_KEY = 'liana-daily-reset-hour'
+const isValidResetHour = (h: unknown): h is number =>
+  typeof h === 'number' && Number.isInteger(h) && h >= 0 && h <= 23
+let dailyResetHour: number = (() => {
+  try { const h = Number(localStorage.getItem(RESET_HOUR_CACHE_KEY)); return localStorage.getItem(RESET_HOUR_CACHE_KEY) !== null && isValidResetHour(h) ? h : DEFAULT_RESET_HOUR }
+  catch { return DEFAULT_RESET_HOUR }
+})()
 
-// 取得「今天是哪一天」的日期鍵（本地時間 + 凌晨 4 點換日）。回傳 'YYYY-MM-DD'。
+// 從雲端讀換日時間。回傳 true 表示值有變（呼叫端可重繪畫面）。
+// 讀不到（離線、表不存在、沒有資料列、值不合法）一律維持目前的值，不拋錯。
+export async function loadDailyResetHour(): Promise<boolean> {
+  try {
+    const { data, error } = await supabase.from('user_preferences').select('daily_reset_hour').maybeSingle()
+    const h = data?.daily_reset_hour
+    if (error || !isValidResetHour(h) || h === dailyResetHour) return false
+    dailyResetHour = h
+    try { localStorage.setItem(RESET_HOUR_CACHE_KEY, String(h)) } catch { /* ignore */ }
+    return true
+  } catch { return false }
+}
+
+// 取得「今天是哪一天」的日期鍵（本地時間 + 換日時間）。回傳 'YYYY-MM-DD'。
 // 等同桌面版的 getDailyDateKey。
-export function getDailyDateKey(now: Date = new Date(), resetHour: number = DAILY_RESET_HOUR): string {
+export function getDailyDateKey(now: Date = new Date(), resetHour: number = dailyResetHour): string {
   const adjusted = new Date(now)
   if (adjusted.getHours() < resetHour) adjusted.setDate(adjusted.getDate() - 1)
   const y = adjusted.getFullYear()

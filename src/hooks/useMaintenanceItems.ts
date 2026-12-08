@@ -2,17 +2,20 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase, type MaintenanceItem } from '../lib/supabase'
 import { hasValidSession, getDailyDateKey, PLAIN_DATE_RE } from './useTasks'
 
-// calcNextDueAt 由純日期字串推算下一次到期日，刻意逐字元鏡射桌面版
-// electron/db/maintenance.ts 的 calcNextDueAt（day/week/month + toISOString().slice(0,10)）。
-// 這裡刻意使用 toISOString——輸入 lastHandledAt 與輸出皆為純日期字串（非帶時區的
-// 時間點），為了與桌面產生完全相同的結果。不要因為「一般規則不可用 toISOString
-// 取今天日期」而誤改這裡；也不要加月底夾斷或任何校正，桌面沒有這些，兩端必須一致。
+// calcNextDueAt 由純日期字串推算下一次到期日，逐字元鏡射桌面版 shared/date.ts 的
+// calcNextDueAt（桌面 shared/date.test.ts 有測試釘住結果）。兩端必須同時修改。
+// 月週期遇到短月移到月底（1/31 + 1 個月 → 2/28 或 2/29），2026-12-08 Billy 拍板；
+// 改前是溢位到 3/3。純 UTC 運算，結果與裝置時區無關（取「今天」仍要用 getDailyDateKey）。
 export function calcNextDueAt(lastHandledAt: string, cycleValue: number, cycleUnit: string): string {
-  const d = new Date(lastHandledAt)
-  if (cycleUnit === 'day') d.setDate(d.getDate() + cycleValue)
-  else if (cycleUnit === 'week') d.setDate(d.getDate() + cycleValue * 7)
-  else if (cycleUnit === 'month') d.setMonth(d.getMonth() + cycleValue)
-  return d.toISOString().slice(0, 10)
+  const [y, m, d] = lastHandledAt.slice(0, 10).split('-').map(Number)
+  let out: Date
+  if (cycleUnit === 'day')       out = new Date(Date.UTC(y, m - 1, d + cycleValue))
+  else if (cycleUnit === 'week') out = new Date(Date.UTC(y, m - 1, d + cycleValue * 7))
+  else if (cycleUnit === 'month') {
+    const lastDay = new Date(Date.UTC(y, m - 1 + cycleValue + 1, 0)).getUTCDate()
+    out = new Date(Date.UTC(y, m - 1 + cycleValue, Math.min(d, lastDay)))
+  } else out = new Date(Date.UTC(y, m - 1, d))
+  return out.toISOString().slice(0, 10)
 }
 
 // Phase 1.5-B, B-2: 新增更替項目（僅寫 maintenance_items，不動 tasks / maintenance_events）。
