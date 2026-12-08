@@ -101,6 +101,13 @@
 
 桌面對應版本：v1.4.20260806（含 post-pull 補產生）。
 
+## 2026-12-08 整理（未 push）
+- 本機路徑搬到 `D:\Billy\Claude\Liana\mobile`（桌面版在 `..\desktop`）。
+- 刪除 `docs/specs/OVERVIEW.md`（停在 v1.1 的桌面規格舊副本）。產品總規格請看桌面 repo 的
+  `docs/specs/OVERVIEW.md`，不在本 repo 另存。
+- 刪除空的雜項資料夾 `src/{lib,hooks,pages,components}`、`src/{lib,pages,components}`、`src/components`。
+- 還原點：tag `pre-phase1-20261208` = `6e85471`。
+
 ## 更替功能驗收清單
 > 供日後改版做回歸測試重跑；以手動操作描述「去哪一頁、做什麼、應該看到
 > 什麼」，不寫變數名或函式名。
