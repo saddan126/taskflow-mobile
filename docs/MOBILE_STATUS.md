@@ -108,7 +108,7 @@
 - 刪除空的雜項資料夾 `src/{lib,hooks,pages,components}`、`src/{lib,pages,components}`、`src/components`。
 - 還原點：tag `pre-phase1-20261208` = `6e85471`。
 
-## 2026-12-08 第 4 階段：外部工作併入「工作」分類（分支 phase4-work，未 push）
+## 2026-12-08 第 4 階段：外部工作併入「工作」分類（2026-12-09 併入 main 上線，還原點 aff9f40）
 - 全部任務選「工作」分類（cat-work）時，在自己的未完成任務後面接一段唯讀清單「來自 Digger」，
   資料是 Supabase `external_work_items`（桌面從 Digger 等外部工具上傳）。依期限排序，逾期只用中性文字，
   搜尋框也會篩到。下拉重新整理會一起更新。
