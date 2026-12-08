@@ -203,6 +203,8 @@ export function useTasks(categoryId?: string) {
         .update({ completed, updated_at: now })
         .eq('id', task.id)
       if (error) throw error
+      // Supabase trigger liana_spawn_next_occurrence created the next one — fetch it.
+      if (completed === 1 && task.recurrence_rule) void load({ silent: true })
       return true
     } catch {
       // Roll back to the pre-toggle value and tell the user honestly. Phrase

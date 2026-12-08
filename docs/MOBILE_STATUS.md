@@ -1,5 +1,6 @@
 # Liana 手機版狀態文件
-> 最後更新：2026-12-08（`calcNextDueAt` 改為純 UTC + 月底規則，與桌面 shared/date.ts 一致；換日時間改讀 Supabase `user_preferences`，以下舊段落中的「不做月底夾斷」「寫死 4」已過時）
+> 最後更新：2026-12-09（重複任務完成後，下一筆由 Supabase trigger liana_spawn_next_occurrence 建立〔SQL 正本在桌面 repo docs/specs/supabase-recurrence.sql〕；手機只在完成後重讀清單，仍不 INSERT tasks）
+> 前次更新：2026-12-08（`calcNextDueAt` 改為純 UTC + 月底規則，與桌面 shared/date.ts 一致；換日時間改讀 Supabase `user_preferences`，以下舊段落中的「不做月底夾斷」「寫死 4」已過時）
 
 ## 技術架構
 - **框架**：React 18 + TypeScript，建置工具 Vite 5，路由用 `react-router-dom` v6（`BrowserRouter`）。UI 全部為 inline style，無 CSS 框架。
