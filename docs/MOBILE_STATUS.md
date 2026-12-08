@@ -108,11 +108,12 @@
 - 刪除空的雜項資料夾 `src/{lib,hooks,pages,components}`、`src/{lib,pages,components}`、`src/components`。
 - 還原點：tag `pre-phase1-20261208` = `6e85471`。
 
-## 2026-12-08 第 4 階段：「工作」分頁（分支 phase4-work，未 push）
-- 新增 `src/pages/Work.tsx`：唯讀顯示 Supabase `external_work_items`（桌面從 Digger 等外部工具上傳），
-  分「自己要做 / 等別人」，依期限排序，逾期只用中性文字。可下拉重新整理。
-- `src/App.tsx`：登入後查一次該表，有資料才在底部導覽出現「工作」分頁；表不存在或沒資料時不顯示。
-- 手機不提供任何寫入；完成或修改回原工具操作。
+## 2026-12-08 第 4 階段：外部工作併入「工作」分類（分支 phase4-work，未 push）
+- 全部任務選「工作」分類（cat-work）時，在自己的未完成任務後面接一段唯讀清單「來自 Digger」，
+  資料是 Supabase `external_work_items`（桌面從 Digger 等外部工具上傳）。依期限排序，逾期只用中性文字，
+  搜尋框也會篩到。下拉重新整理會一起更新。
+- 比利 2026-12-08 決定：不另開分頁。原本的「工作」底部分頁已移除。
+- 手機不提供任何寫入；完成或修改回原工具操作。程式：`src/hooks/useExternalWork.ts`、`src/pages/Tasks.tsx` 的 WorkSection。
 
 ## 更替功能驗收清單
 > 供日後改版做回歸測試重跑；以手動操作描述「去哪一頁、做什麼、應該看到

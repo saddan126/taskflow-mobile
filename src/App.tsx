@@ -9,7 +9,6 @@ import Tasks       from './pages/Tasks'
 import TaskDetail  from './pages/TaskDetail'
 import Today       from './pages/Today'
 import Maintenance from './pages/Maintenance'
-import Work        from './pages/Work'
 
 // ── Colours ───────────────────────────────────────────────────────────────────
 
@@ -20,7 +19,7 @@ const C = {
 
 // ── Bottom nav ────────────────────────────────────────────────────────────────
 
-function BottomNav({ showWork }: { showWork: boolean }) {
+function BottomNav() {
   const loc = useLocation()
   const nav  = useNavigate()
 
@@ -30,7 +29,6 @@ function BottomNav({ showWork }: { showWork: boolean }) {
     { path:'/today',       label:'今日', icon: <TodayIcon /> },
     { path:'/tasks',       label:'任務', icon: <TasksIcon /> },
     { path:'/maintenance', label:'更替', icon: <MaintenanceIcon /> },
-    ...(showWork ? [{ path:'/work', label:'工作', icon: <WorkIcon /> }] : []),
   ]
 
   const active = (path: string) => {
@@ -75,12 +73,6 @@ function AppShell({ session }: { session: Session }) {
   const loc = useLocation()
   // Hide bottom nav on detail page
   const showNav = !loc.pathname.startsWith('/task/')
-  // 「工作」分頁只給有外部工作來源資料的帳號看（RLS 只回傳本人的列）
-  const [showWork, setShowWork] = useState(false)
-  useEffect(() => {
-    supabase.from('external_work_items').select('id').limit(1)
-      .then(({ data }) => setShowWork(!!data && data.length > 0))
-  }, [])
 
   return (
     <div style={{ display:'flex', flexDirection:'column', height:'100%' }}>
@@ -91,11 +83,10 @@ function AppShell({ session }: { session: Session }) {
           <Route path="/today"     element={<Today />} />
           <Route path="/tasks"       element={<Tasks />} />
           <Route path="/maintenance" element={<Maintenance />} />
-          <Route path="/work"        element={<Work />} />
           <Route path="/task/:id"    element={<TaskDetail />} />
         </Routes>
       </div>
-      {showNav && <BottomNav showWork={showWork} />}
+      {showNav && <BottomNav />}
     </div>
   )
 }
@@ -316,14 +307,6 @@ function MaintenanceIcon() {
             strokeLinecap="round" strokeLinejoin="round"/>
       <path d="M4.5 15a8 8 0 0014.5 3M19.5 9A8 8 0 005 6" stroke="currentColor"
             strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-    </svg>
-  )
-}
-function WorkIcon() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-      <rect x="3" y="7" width="18" height="13" rx="2" stroke="currentColor" strokeWidth="1.8"/>
-      <path d="M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2M3 13h18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
     </svg>
   )
 }

@@ -4,6 +4,8 @@ import { useTasks, useUndoTask, setUndoTask } from '../hooks/useTasks'
 import { useLongPress } from '../hooks/useLongPress'
 import { usePullToRefresh, PullIndicator } from '../hooks/usePullToRefresh'
 import { useCategories } from '../hooks/useCategories'
+import { useExternalWork, WORK_CATEGORY_ID, type ExternalWorkItem } from '../hooks/useExternalWork'
+import { daysFromToday } from '../hooks/useTasks'
 import type { Task } from '../lib/supabase'
 
 const C = {
@@ -21,7 +23,8 @@ export default function Tasks() {
   const { rootTasks, blockedIds, toggleComplete, toggleStar, softDelete, restoreTask, loading, actionError, actionNotice, refresh } = useTasks(activeCat || undefined)
   const { categories } = useCategories()
   const undo = useUndoTask()
-  const { scrollRef, pull, refreshing } = usePullToRefresh(refresh)
+  const work = useExternalWork(activeCat === WORK_CATEGORY_ID)
+  const { scrollRef, pull, refreshing } = usePullToRefresh(async () => { await Promise.all([refresh(), work.refresh()]) })
 
   // Title search, stacked on top of the (server-side) category filter. Front-end
   // only: case-insensitive substring match on the title, never the detail.
@@ -30,6 +33,8 @@ export default function Tasks() {
   const pending   = filtered.filter(t => !t.completed)
   const completed = filtered.filter(t => t.completed)
   const catMap    = new Map(categories.map(c => [c.id, c]))
+  const workItems = (q ? work.items.filter(i => i.title.toLowerCase().includes(q)) : work.items)
+    .slice().sort((a, b) => (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999'))
 
   return (
     <div style={{ height:'100%', display:'flex', flexDirection:'column', background:'#fff' }}>
@@ -84,7 +89,7 @@ export default function Tasks() {
         <div ref={scrollRef} style={{ flex:1, overflowY:'auto', overscrollBehaviorY:'contain', position:'relative', padding:'12px 16px' }}>
           <PullIndicator pull={pull} refreshing={refreshing} />
           <div style={{ transform:`translateY(${refreshing ? 44 : pull}px)`, transition: pull > 0 ? 'none' : 'transform .2s ease' }}>
-          {pending.length === 0 && completed.length === 0 && (
+          {pending.length === 0 && completed.length === 0 && workItems.length === 0 && (
             q ? <SearchEmpty /> : <Empty />
           )}
 
@@ -97,6 +102,8 @@ export default function Tasks() {
               onDelete={() => softDelete(t)}
               onTap={() => nav(`/task/${t.id}`)} />
           ))}
+
+          {workItems.length > 0 && <WorkSection items={workItems} />}
 
           {/* Completed divider */}
           {completed.length > 0 && (
@@ -313,6 +320,31 @@ function SearchEmpty() {
       <div style={{ fontSize:40, marginBottom:12 }}>🔍</div>
       <p style={{ fontSize:16, fontWeight:600, color:'#555' }}>沒有符合的任務</p>
       <p style={{ fontSize:14, color:'#999', marginTop:4 }}>換個關鍵字或清除搜尋試試</p>
+    </div>
+  )
+}
+
+// 外部工作來源的唯讀清單：沒有勾選、星號、刪除，完成或修改回原工具。逾期只用中性文字。
+function WorkSection({ items }: { items: ExternalWorkItem[] }) {
+  const sources = [...new Set(items.map(i => i.source))].join('、')
+  return (
+    <div style={{ margin:'16px 0 8px' }}>
+      <div style={{ fontSize:12, color:C.t3, fontWeight:600, margin:'0 4px 8px' }}>
+        來自 {sources}・{items.length}<span style={{ fontWeight:400 }}>　完成或修改請回原工具</span>
+      </div>
+      {items.map(i => {
+        const n = i.due_date ? daysFromToday(i.due_date) : null
+        return (
+          <div key={i.id} style={{ padding:'11px 14px', background:C.b1, borderRadius:14, marginBottom:8 }}>
+            <div style={{ fontSize:15, color:C.t1, lineHeight:1.4 }}>{i.title}</div>
+            <div style={{ display:'flex', gap:10, marginTop:3, fontSize:11, color:C.t3 }}>
+              <span>{i.source} {i.source_ref}</span>
+              {i.status === 'waiting' && <span>等別人</span>}
+              {i.due_date && <span>{n! < 0 ? `${i.due_date.slice(5)}・已過 ${-n!} 天` : n === 0 ? '今天' : i.due_date.slice(5)}</span>}
+            </div>
+          </div>
+        )
+      })}
     </div>
   )
 }
